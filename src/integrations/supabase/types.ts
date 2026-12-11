@@ -26,6 +26,7 @@ export type Database = {
           overall_readiness: number | null
           recommendation: string | null
         }
+        ComputedFields: never
         Insert: {
           analysis_version?: number
           board_id: string
@@ -69,6 +70,7 @@ export type Database = {
           readiness_score: number | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           blocking_condition_reason?: string | null
           board_id: string
@@ -113,6 +115,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           analysis_status?: string
           created_at?: string
@@ -147,21 +150,22 @@ export type Database = {
           decision_id: string
           fingerprint: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision_id: string
           fingerprint: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
         }
         Update: {
           created_at?: string
           decision_id?: string
           fingerprint?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -182,6 +186,7 @@ export type Database = {
           outcome: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision_id: string
@@ -217,6 +222,7 @@ export type Database = {
           override_choice: string
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision_id: string
@@ -257,6 +263,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           context?: string | null
           created_at?: string
@@ -303,6 +310,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attachment_path?: string | null
           attachment_paths?: string[]
@@ -366,6 +374,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -420,6 +429,7 @@ export type Database = {
           reasoning: string | null
           user_decision: string | null
         }
+        ComputedFields: never
         Insert: {
           board_id: string
           created_at?: string
@@ -451,6 +461,7 @@ export type Database = {
           full_name: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -476,6 +487,7 @@ export type Database = {
           storage_path: string
           work_item_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           extracted_text?: string | null
@@ -513,7 +525,7 @@ export type Database = {
           blocker_confirmed: boolean | null
           blocker_label: string | null
           clarifying_answer: string | null
-          clarifying_options: Json
+          clarifying_options: NonNullable<Json>
           clarifying_question: string | null
           completed_at: string | null
           created_at: string
@@ -529,19 +541,20 @@ export type Database = {
           owner_id: string
           raw_goal: string
           status: string
-          steps: Json
+          steps: NonNullable<Json>
           title: string
           updated_at: string
-          user_corrections: Json
+          user_corrections: NonNullable<Json>
           workstream: string
         }
+        ComputedFields: never
         Insert: {
           ai_reasoning?: string | null
           blocked_by?: string | null
           blocker_confirmed?: boolean | null
           blocker_label?: string | null
           clarifying_answer?: string | null
-          clarifying_options?: Json
+          clarifying_options?: NonNullable<Json>
           clarifying_question?: string | null
           completed_at?: string | null
           created_at?: string
@@ -557,10 +570,10 @@ export type Database = {
           owner_id: string
           raw_goal: string
           status?: string
-          steps?: Json
+          steps?: NonNullable<Json>
           title: string
           updated_at?: string
-          user_corrections?: Json
+          user_corrections?: NonNullable<Json>
           workstream?: string
         }
         Update: {
@@ -569,7 +582,7 @@ export type Database = {
           blocker_confirmed?: boolean | null
           blocker_label?: string | null
           clarifying_answer?: string | null
-          clarifying_options?: Json
+          clarifying_options?: NonNullable<Json>
           clarifying_question?: string | null
           completed_at?: string | null
           created_at?: string
@@ -585,10 +598,10 @@ export type Database = {
           owner_id?: string
           raw_goal?: string
           status?: string
-          steps?: Json
+          steps?: NonNullable<Json>
           title?: string
           updated_at?: string
-          user_corrections?: Json
+          user_corrections?: NonNullable<Json>
           workstream?: string
         }
         Relationships: [
