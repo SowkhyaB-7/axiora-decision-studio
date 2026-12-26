@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MODES } from "@/lib/work";
+import { MODES, interpretationLifecycle, needsLinkedDecision } from "@/lib/work";
 
 const goalSchema = z.string().trim().min(3).max(4000);
 
@@ -60,7 +60,7 @@ export const clarifyWorkItem = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: current, error: readError } = await context.supabase
       .from("work_items")
-      .select("raw_goal, mode")
+      .select("raw_goal, mode, decision_id, status, completed_at")
       .eq("id", data.itemId)
       .maybeSingle();
     if (readError) throw readError;
@@ -68,8 +68,8 @@ export const clarifyWorkItem = createServerFn({ method: "POST" })
 
     const { interpretGoalText } = await import("@/lib/ai.server");
     const interpreted = await interpretGoalText(current.raw_goal, data.answer);
-    let decisionId: string | null = null;
-    if (interpreted.mode === "DECISION") {
+    let decisionId: string | null = current.decision_id;
+    if (needsLinkedDecision(interpreted.mode, decisionId)) {
       const { data: decision, error: decisionError } = await context.supabase
         .from("decisions")
         .insert({
@@ -89,7 +89,7 @@ export const clarifyWorkItem = createServerFn({ method: "POST" })
         title: interpreted.title,
         description: interpreted.description,
         workstream: interpreted.workstream,
-        status: interpreted.mode === "DEPENDENCY" ? "BLOCKED" : interpreted.urgency,
+        ...interpretationLifecycle(current, interpreted.mode, interpreted.urgency),
         mode: interpreted.mode,
         steps: interpreted.steps,
         next_action: interpreted.nextAction,
@@ -116,14 +116,14 @@ export const correctWorkItemMode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: current, error: readError } = await context.supabase
       .from("work_items")
-      .select("title, raw_goal, description, mode, user_corrections, decision_id")
+      .select("title, raw_goal, description, mode, user_corrections, decision_id, status, completed_at")
       .eq("id", data.itemId)
       .maybeSingle();
     if (readError) throw readError;
     if (!current) throw new Error("Work item not found");
 
     let decisionId = current.decision_id;
-    if (data.mode === "DECISION" && !decisionId) {
+    if (needsLinkedDecision(data.mode, decisionId)) {
       const { data: decision, error: decisionError } = await context.supabase
         .from("decisions")
         .insert({
@@ -144,7 +144,7 @@ export const correctWorkItemMode = createServerFn({ method: "POST" })
       .from("work_items")
       .update({
         mode: data.mode,
-        status: data.mode === "DEPENDENCY" ? "BLOCKED" : "UNSCHEDULED",
+        ...interpretationLifecycle(current, data.mode),
         blocker_confirmed: data.mode === "DEPENDENCY" ? null : false,
         decision_id: decisionId,
         user_corrections: [
@@ -208,7 +208,7 @@ export const editWorkItemGoal = createServerFn({ method: "POST" })
 
     // Reuse an existing linked decision so its evidence, overrides and outcomes are preserved.
     let decisionId: string | null = current.decision_id;
-    if (interpreted.mode === "DECISION" && !decisionId) {
+    if (needsLinkedDecision(interpreted.mode, decisionId)) {
       const { data: decision, error: decisionError } = await context.supabase
         .from("decisions")
         .insert({
@@ -234,7 +234,7 @@ export const editWorkItemGoal = createServerFn({ method: "POST" })
         title: interpreted.title,
         description: interpreted.description,
         workstream: interpreted.workstream,
-        status: interpreted.mode === "DEPENDENCY" ? "BLOCKED" : interpreted.urgency,
+        ...interpretationLifecycle(current, interpreted.mode, interpreted.urgency),
         mode: interpreted.mode,
         steps: interpreted.steps,
         next_action: interpreted.nextAction,

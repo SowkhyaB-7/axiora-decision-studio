@@ -646,6 +646,12 @@ function WorkDetail({
           </div>
         )}
 
+        {item.decision_id && (
+          <Button asChild variant="outline" size="sm" className="mt-5">
+            <Link to="/decisions/$id" params={{ id: item.decision_id }}>Open linked decision</Link>
+          </Button>
+        )}
+
         <SupportingMaterials workItemId={item.id} />
 
         <div className="mt-10 border-t border-border pt-5">

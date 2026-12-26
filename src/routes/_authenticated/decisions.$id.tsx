@@ -20,6 +20,9 @@ import { EvidenceQuickAdd } from "@/components/evidence-quick-add";
 import { ConfidenceChip, VerdictBadge } from "@/components/verdict-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { getBriefing } from "@/lib/ai.functions";
+import { refreshDecisionQueries } from "@/lib/decision-cache";
+import { deleteEvidence } from "@/lib/evidence-delete";
+import { AI_WAIT_NOTICE, useAiWaitNotice } from "@/lib/ai-wait";
 import { EXPLORATORY_UNAVAILABLE, type Briefing, type BriefingClaim } from "@/lib/briefing";
 import {
   CATEGORY_LABEL,
@@ -143,18 +146,12 @@ function DecisionBriefing() {
   const exploratoryFailed =
     !!briefingQuery.error &&
     String((briefingQuery.error as Error).message ?? "").includes(EXPLORATORY_UNAVAILABLE);
+  const aiSlow = useAiWaitNotice(briefingQuery.isFetching);
 
   const removeEvidence = useMutation({
-    mutationFn: async (evidenceId: string) => {
-      const { error } = await supabase
-        .from("evidence_items")
-        .delete()
-        .eq("id", evidenceId);
-      if (error) throw error;
-    },
+    mutationFn: (evidenceId: string) => deleteEvidence(supabase, id, evidenceId),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["decision", id] });
-      await qc.invalidateQueries({ queryKey: ["decisions"] });
+      await refreshDecisionQueries(qc, id);
       toast.success("Evidence removed");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -217,6 +214,8 @@ function DecisionBriefing() {
             {assessment.confidenceReason}
           </p>
         </header>
+
+        {aiSlow && <p role="status" className="mt-3 text-sm text-muted-foreground">{AI_WAIT_NOTICE}</p>}
 
         {assessment.verdict === "INSUFFICIENT_EVIDENCE" &&
           (briefingQuery.isLoading ? (
@@ -464,8 +463,7 @@ function DecisionBriefing() {
           verdict={assessment.verdict}
           rawVerdict={computeAssessment(items).verdict}
           onDecided={async () => {
-            await qc.invalidateQueries({ queryKey: ["decision", id] });
-            await qc.invalidateQueries({ queryKey: ["decisions"] });
+            await refreshDecisionQueries(qc, id);
           }}
           onCapture={() => navigate({ to: "/decisions/$id/outcome", params: { id } })}
         />

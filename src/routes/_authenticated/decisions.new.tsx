@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { supabase } from "@/integrations/supabase/client";
 import { localToday, validateDecideBy } from "@/lib/decide-by";
+import { refreshDecisionQueries } from "@/lib/decision-cache";
 
 export const Route = createFileRoute("/_authenticated/decisions/new")({
   head: () => ({
@@ -33,6 +34,7 @@ const inputClass =
 
 function NewDecision() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [context, setContext] = useState("");
   const [decideBy, setDecideBy] = useState("");
@@ -59,7 +61,8 @@ function NewDecision() {
       if (error) throw error;
       return data.id as string;
     },
-    onSuccess: (id) => {
+    onSuccess: async (id) => {
+      await refreshDecisionQueries(qc, id);
       toast.success("Decision created");
       navigate({ to: "/decisions/$id", params: { id } });
     },

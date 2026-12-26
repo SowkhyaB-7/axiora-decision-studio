@@ -15,6 +15,23 @@ export type Status = (typeof STATUSES)[number];
 export const URGENCIES = ["UNSCHEDULED", "NOW", "NEXT", "LATER"] as const;
 export type Urgency = (typeof URGENCIES)[number];
 
+/** Interpretation changes are not completion/reopen actions. */
+export function interpretationLifecycle(
+  current: { status: string; completed_at: string | null },
+  mode: Mode,
+  urgency?: Urgency,
+): { status: Status; completed_at: string | null } {
+  if (current.status === "COMPLETED") {
+    return { status: "COMPLETED", completed_at: current.completed_at };
+  }
+  const previous = URGENCIES.find((value) => value === current.status) ?? "UNSCHEDULED";
+  return { status: mode === "DEPENDENCY" ? "BLOCKED" : urgency ?? previous, completed_at: null };
+}
+
+export function needsLinkedDecision(mode: Mode, decisionId: string | null): boolean {
+  return mode === "DECISION" && !decisionId;
+}
+
 export const MODE_LABEL: Record<Mode, string> = {
   SIMPLE: "Task",
   AMBIGUOUS: "Needs Clarifying",

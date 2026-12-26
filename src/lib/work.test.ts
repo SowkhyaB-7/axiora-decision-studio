@@ -1,8 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { byNewest, byRecentlyUpdated, matchesSearch, toWorkItem } from "./work";
+import { byNewest, byRecentlyUpdated, interpretationLifecycle, matchesSearch, needsLinkedDecision, toWorkItem, type Mode } from "./work";
 
 const item = (over: Record<string, unknown>) =>
   toWorkItem({ id: "x", raw_goal: "", title: "", created_at: "", ...over });
+
+describe("work interpretation lifecycle regressions", () => {
+  it.each<Mode>(["SIMPLE", "AMBIGUOUS", "DEPENDENCY", "DECISION"])("does not reopen completed work when changing to %s", (mode) => {
+    expect(interpretationLifecycle({ status: "COMPLETED", completed_at: "2026-12-25T10:00:00Z" }, mode, "NOW"))
+      .toEqual({ status: "COMPLETED", completed_at: "2026-12-25T10:00:00Z" });
+  });
+  it("keeps explicit active timing during mode correction", () => {
+    expect(interpretationLifecycle({ status: "NEXT", completed_at: null }, "SIMPLE").status).toBe("NEXT");
+  });
+  it("blocks dependency work and clears obsolete blocked/completion state when leaving it", () => {
+    expect(interpretationLifecycle({ status: "NEXT", completed_at: null }, "DEPENDENCY").status).toBe("BLOCKED");
+    expect(interpretationLifecycle({ status: "BLOCKED", completed_at: "stale" }, "SIMPLE")).toEqual({ status: "UNSCHEDULED", completed_at: null });
+  });
+  it("uses revised AI urgency only for active work", () => {
+    expect(interpretationLifecycle({ status: "LATER", completed_at: null }, "SIMPLE", "NEXT").status).toBe("NEXT");
+  });
+  it("never creates a second decision for an existing association", () => {
+    expect(needsLinkedDecision("DECISION", "existing-id")).toBe(false);
+    expect(needsLinkedDecision("DECISION", null)).toBe(true);
+    expect(needsLinkedDecision("SIMPLE", null)).toBe(false);
+    expect(item({ mode: "SIMPLE", decision_id: "existing-id" }).decision_id).toBe("existing-id");
+  });
+});
 
 describe("workspace search", () => {
   it("requires every query word to match some field, case-insensitively", () => {

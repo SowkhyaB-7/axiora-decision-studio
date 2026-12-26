@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Run unit tests with `bunx vitest run`; `vitest.config.ts` intentionally omits Start RPC transforms so mocked server-function handlers can be exercised directly.

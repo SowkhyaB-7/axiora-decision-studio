@@ -5,6 +5,8 @@ import { FileText, Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { extractEvidence } from "@/lib/ai.functions";
+import { refreshDecisionQueries } from "@/lib/decision-cache";
+import { AI_WAIT_NOTICE, aiFailureMessage, useAiWaitNotice } from "@/lib/ai-wait";
 import {
   ACCEPT_ATTR,
   extractDocumentText,
@@ -106,8 +108,10 @@ export function EvidenceQuickAdd({
         });
       }
     },
-    onError: (e: Error) => toast.error(e.message || "Couldn't read that note"),
+    onError: (e: Error) => toast.error(aiFailureMessage(e)),
   });
+
+  const aiSlow = useAiWaitNotice(extractMut.isPending);
 
   const saveMut = useMutation({
     mutationFn: async () => {
@@ -139,8 +143,7 @@ export function EvidenceQuickAdd({
       if (error) throw error;
     },
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["decision", decisionId] });
-      await qc.invalidateQueries({ queryKey: ["decisions"] });
+      await refreshDecisionQueries(qc, decisionId);
       toast.success("Evidence added");
       onClose();
     },
@@ -325,6 +328,8 @@ export function EvidenceQuickAdd({
           Fill In Myself
         </button>
       </div>
+
+      {aiSlow && <p role="status" className="mt-3 text-sm text-muted-foreground">{AI_WAIT_NOTICE}</p>}
 
       {structured && (
         <div className="mt-5 space-y-4 border-t border-border pt-5">

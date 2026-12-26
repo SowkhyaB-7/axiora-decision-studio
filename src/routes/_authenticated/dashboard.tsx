@@ -11,7 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { parseDeadline, toInstant, toISODate } from "@/lib/deadline";
 import { clarifyWorkItem, correctWorkItemMode, editWorkItemGoal, interpretGoal } from "@/lib/ai.functions";
 import { computeAssessment, VERDICT_LABEL, type EvidenceItem } from "@/lib/verdict";
-import { toWorkItem, type Mode, type WorkItem } from "@/lib/work";
+import { interpretationLifecycle, toWorkItem, type Mode, type WorkItem } from "@/lib/work";
+import { AI_WAIT_NOTICE, aiFailureMessage, useAiWaitNotice } from "@/lib/ai-wait";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -98,7 +99,8 @@ function Home() {
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["workspace"] }),
-      queryClient.invalidateQueries({ queryKey: ["decisions"] }),
+      queryClient.invalidateQueries({ queryKey: ["decision"] }),
+      queryClient.invalidateQueries({ queryKey: ["briefing"] }),
     ]);
   };
 
@@ -123,7 +125,7 @@ function Home() {
             : "Added to your workspace",
       );
     },
-    onError: (error: Error) => toast.error(error.message || "Axiora couldn't interpret that goal"),
+    onError: (error: Error) => toast.error(aiFailureMessage(error)),
   });
 
   const clarify = useMutation({
@@ -135,7 +137,7 @@ function Home() {
       await refresh();
       toast.success("Work clarified");
     },
-    onError: (error: Error) => toast.error(error.message || "Couldn't clarify that work"),
+    onError: (error: Error) => toast.error(aiFailureMessage(error)),
     onSettled: () => setBusyId(null),
   });
 
@@ -155,7 +157,7 @@ function Home() {
       await refresh();
       toast.success("Request updated");
     },
-    onError: (error: Error) => toast.error(error.message || "Couldn't update that request"),
+    onError: (error: Error) => toast.error(aiFailureMessage(error)),
     onSettled: () => setBusyId(null),
   });
 
@@ -171,6 +173,9 @@ function Home() {
     onError: (error: Error) => toast.error(error.message || "Couldn't save that correction"),
     onSettled: () => setBusyId(null),
   });
+
+  const aiPending = create.isPending || clarify.isPending || edit.isPending;
+  const aiSlow = useAiWaitNotice(aiPending);
 
   const updateItem = async (item: WorkItem, patch: Database["public"]["Tables"]["work_items"]["Update"], message: string) => {
     setBusyId(item.id);
@@ -220,7 +225,7 @@ function Home() {
       .from("work_items")
       .update({
         blocker_confirmed: confirmed,
-        status: confirmed ? "BLOCKED" : "UNSCHEDULED",
+        ...interpretationLifecycle(item, confirmed ? "DEPENDENCY" : "SIMPLE", "UNSCHEDULED"),
         mode: confirmed ? "DEPENDENCY" : "SIMPLE",
         user_corrections: corrections,
       })
@@ -256,8 +261,10 @@ function Home() {
           value={goal}
           onChange={setGoal}
           onSubmit={() => create.mutate()}
-          pending={create.isPending}
+          pending={aiPending}
         />
+
+        {aiSlow && <p role="status" className="mt-3 text-center text-sm text-muted-foreground">{AI_WAIT_NOTICE}</p>}
 
         {workspace.isLoading && (
           <div className="mt-14 flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -276,9 +283,9 @@ function Home() {
             items={workspace.data.items}
             decisions={workspace.data.decisions}
             busyId={busyId}
-            onClarify={(item, answer) => clarify.mutate({ item, answer })}
+            onClarify={(item, answer) => { if (!aiPending) clarify.mutate({ item, answer }); }}
             onCorrectMode={(item, mode) => correct.mutate({ item, mode })}
-            onEditGoal={(item, goal) => edit.mutateAsync({ item, goal })}
+            onEditGoal={(item, goal) => aiPending ? Promise.reject(new Error("An AI request is still running")) : edit.mutateAsync({ item, goal })}
             onBlockerResponse={respondToBlocker}
             onSetDeadline={setDeadline}
             onToggleComplete={toggleComplete}
